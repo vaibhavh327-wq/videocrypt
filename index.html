@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VaultSplit — Zero-Knowledge Video Encryption</title>
+<style>
+  :root{
+    --background:#0a0e14;
+    --foreground:#f4f4f6;
+    --card:#12161f;
+    --border:#232838;
+    --secondary:#1a1f2c;
+    --muted-foreground:#95a0b3;
+    --primary:#22d3ee;
+    --primary-10:rgba(34,211,238,.1);
+    --primary-20:rgba(34,211,238,.2);
+    --accent:#a78bfa;
+    --accent-10:rgba(167,139,250,.1);
+    --accent-20:rgba(167,139,250,.2);
+    --success:#22c55e;
+    --warning:#f59e0b;
+    --danger:#f87171;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+  body{
+    margin:0;
+    background:var(--background);
+    color:var(--foreground);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background-image:radial-gradient(circle at 1px 1px, rgba(255,255,255,.025) 1px, transparent 0);
+    background-size:26px 26px;
+  }
+  a{color:inherit;text-decoration:none}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+  header{
+    position:sticky;top:0;z-index:50;
+    background:rgba(18,22,31,.85);
+    -webkit-backdrop-filter:blur(10px);
+    backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--border);
+  }
+  .headrow{display:flex;align-items:center;justify-content:space-between;height:64px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:1.1rem}
+  .brand .mark{
+    width:32px;height:32px;border-radius:9px;
+    background:linear-gradient(135deg,var(--primary),var(--accent));
+    display:flex;align-items:center;justify-content:center;
+    font-size:.9rem;color:#0a0e14;font-weight:800;
+  }
+  nav{display:flex;gap:4px}
+  nav button{
+    display:flex;align-items:center;gap:8px;
+    background:none;border:none;cursor:pointer;
+    color:var(--muted-foreground);
+    font-size:.9rem;font-weight:500;
+    padding:8px 16px;border-radius:8px;
+    font-family:inherit;
+    transition:all .15s;
+  }
+  nav button:hover{color:var(--foreground);background:var(--secondary)}
+  nav button.active{color:var(--primary);background:var(--primary-10)}
+  .badges{display:flex;gap:10px}
+  .badge{
+    display:flex;align-items:center;gap:6px;
+    padding:5px 10px;border-radius:999px;font-size:.72rem;font-weight:500;
+    border:1px solid var(--border);color:var(--muted-foreground);
+  }
+  .badge.live{border-color:rgba(34,197,94,.25);background:rgba(34,197,94,.08);color:var(--success)}
+  .dot{width:6px;height:6px;border-radius:999px;background:var(--success)}
+  @media (max-width:820px){ nav,.badges{display:none} }
+
+  main{padding:48px 24px 80px}
+  .view{display:none;max-width:900px;margin:0 auto}
+  .view.active{display:block}
+
+  .eyebrow{
+    display:inline-flex;align-items:center;gap:8px;
+    padding:6px 14px;border-radius:999px;
+    background:var(--primary-10);border:1px solid var(--primary-20);
+    color:var(--primary);font-size:.72rem;font-weight:700;
+    letter-spacing:.04em;text-transform:uppercase;
+    margin-bottom:24px;
+  }
+  h1{font-size:2.6rem;font-weight:800;line-height:1.1;margin:0 0 16px}
+  .gradient{color:var(--primary)}
+  @supports ((-webkit-background-clip:text) or (background-clip:text)){
+    .gradient{background:linear-gradient(90deg,var(--primary),var(--accent));-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+  }
+  .notice{font-size:.8rem;line-height:1.5;padding:10px 14px;border-radius:10px;margin-bottom:20px;display:none;background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.25);color:var(--warning)}
+  .lede{color:var(--muted-foreground);font-size:1.05rem;max-width:560px;margin:0 auto;line-height:1.6}
+  .center{text-align:center;margin-bottom:56px}
+
+  .cards{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-bottom:56px}
+  @media (max-width:720px){.cards{grid-template-columns:1fr}}
+  .card{
+    background:var(--card);border:1px solid var(--border);border-radius:16px;
+    padding:32px;display:flex;flex-direction:column;gap:20px;
+    cursor:pointer;transition:all .25s;
+  }
+  .card:hover{transform:translateY(-4px)}
+  .card.c-cyan:hover{border-color:var(--primary-20);box-shadow:0 0 40px -10px var(--primary-20)}
+  .card.c-violet:hover{border-color:var(--accent-20);box-shadow:0 0 40px -10px var(--accent-20)}
+  .icon{width:56px;height:56px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:1.5rem}
+  .icon.cyan{background:var(--primary-10);border:1px solid var(--primary-20);color:var(--primary)}
+  .icon.violet{background:var(--accent-10);border:1px solid var(--accent-20);color:var(--accent)}
+  .card h2{font-size:1.3rem;margin:0 0 8px}
+  .card p{color:var(--muted-foreground);font-size:.9rem;line-height:1.6;margin:0}
+  .bullets{display:flex;flex-direction:column;gap:8px}
+  .bullets div{display:flex;align-items:center;gap:8px;font-size:.8rem;color:var(--muted-foreground)}
+  .bullets span.dt{width:5px;height:5px;border-radius:999px;flex-shrink:0}
+  .cta{margin-top:auto;padding-top:16px;border-top:1px solid var(--border);font-weight:600;font-size:.9rem;display:flex;align-items:center;gap:8px}
+  .cta.cyan{color:var(--primary)}
+  .cta.violet{color:var(--accent)}
+
+  .features{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  @media (max-width:720px){.features{grid-template-columns:1fr}}
+  .feature{display:flex;gap:12px;padding:16px;border-radius:12px;background:rgba(255,255,255,.02);border:1px solid var(--border)}
+  .feature p.t{font-size:.78rem;font-weight:700;margin:0 0 2px}
+  .feature p.d{font-size:.76rem;color:var(--muted-foreground);margin:0;line-height:1.5}
+
+  .panel{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:36px}
+  .panel h2{margin-top:0;font-size:1.5rem}
+  .panel .sub{color:var(--muted-foreground);font-size:.9rem;margin-bottom:28px}
+
+  .dropzone{
+    border:2px dashed var(--border);border-radius:14px;padding:40px 20px;
+    text-align:center;cursor:pointer;transition:all .15s;margin-bottom:20px;
+  }
+  .dropzone:hover,.dropzone.drag{border-color:var(--primary);background:var(--primary-10)}
+  .dropzone p{margin:6px 0 0;color:var(--muted-foreground);font-size:.85rem}
+  .dropzone .fname{color:var(--foreground);font-weight:600;margin-top:10px}
+
+  label.flabel{display:block;font-size:.82rem;font-weight:600;margin-bottom:8px;color:var(--foreground)}
+  textarea,input[type=text]{
+    width:100%;background:var(--secondary);border:1px solid var(--border);
+    border-radius:10px;padding:12px 14px;color:var(--foreground);font-size:.85rem;
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;resize:vertical;
+  }
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px}
+  @media (max-width:640px){.row2{grid-template-columns:1fr}}
+
+  button.btn{
+    display:inline-flex;align-items:center;gap:8px;justify-content:center;
+    padding:12px 22px;border-radius:10px;border:none;cursor:pointer;
+    font-weight:600;font-size:.9rem;font-family:inherit;transition:all .15s;
+  }
+  .btn-primary{background:var(--primary);color:#04222b}
+  .btn-primary:hover{filter:brightness(1.08)}
+  .btn-accent{background:var(--accent);color:#241a3d}
+  .btn-accent:hover{filter:brightness(1.08)}
+  .btn-ghost{background:var(--secondary);color:var(--foreground);border:1px solid var(--border)}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+
+  .progress{height:6px;border-radius:999px;background:var(--secondary);overflow:hidden;margin:16px 0;display:none}
+  .progress .bar{height:100%;width:0%;background:linear-gradient(90deg,var(--primary),var(--accent));transition:width .2s}
+
+  .status{font-size:.85rem;padding:12px 14px;border-radius:10px;margin-top:16px;display:none;line-height:1.5}
+  .status.ok{display:block;background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.25);color:var(--success)}
+  .status.err{display:block;background:rgba(248,113,113,.08);border:1px solid rgba(248,113,113,.25);color:var(--danger)}
+  .status.info{display:block;background:var(--primary-10);border:1px solid var(--primary-20);color:var(--primary)}
+
+  .out{margin-top:24px;padding-top:24px;border-top:1px solid var(--border)}
+  .outrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;background:var(--secondary);border:1px solid var(--border);border-radius:10px;margin-bottom:10px}
+  .outrow .oname{font-size:.85rem;font-weight:600}
+  .outrow .osize{font-size:.75rem;color:var(--muted-foreground)}
+
+  footer{border-top:1px solid var(--border);margin-top:40px}
+  .footrow{display:flex;justify-content:space-between;align-items:center;padding:24px;flex-wrap:wrap;gap:12px}
+  .footrow p{font-size:.75rem;color:var(--muted-foreground);margin:0}
+  .footright{display:flex;align-items:center;gap:16px;font-size:.75rem;color:var(--muted-foreground)}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap headrow">
+    <a class="brand" href="#" onclick="go('home');return false;">
+      <span class="mark">V</span> VaultSplit
+    </a>
+    <nav>
+      <button id="nav-home" onclick="go('home')">🏠 Home</button>
+      <button id="nav-encrypt" onclick="go('encrypt')">🔒 Encrypt &amp; Split</button>
+      <button id="nav-decrypt" onclick="go('decrypt')">🔓 Combine &amp; Decrypt</button>
+    </nav>
+    <div class="badges">
+      <div class="badge live"><span class="dot"></span> Zero-Knowledge</div>
+      <div class="badge">🛡️ In-Memory Only</div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- HOME -->
+  <section id="view-home" class="view active">
+    <div class="center">
+      <div class="eyebrow">🛡️ Zero-Knowledge · In-Browser Only</div>
+      <h1>What would you like to <span class="gradient">do today?</span></h1>
+      <p class="lede">VaultSplit processes your MP4 files entirely in your browser using AES-256-GCM encryption. No data ever leaves your device.</p>
+    </div>
+
+    <div class="cards">
+      <div class="card c-cyan" onclick="go('encrypt')">
+        <div class="icon cyan">🔒</div>
+        <div>
+          <h2>Encrypt &amp; Split</h2>
+          <p>Upload your MP4 video, encrypt it with AES-256-GCM, and split it into two encrypted parts plus a recovery key.</p>
+        </div>
+        <div class="bullets">
+          <div><span class="dt" style="background:var(--primary)"></span>Upload MP4 up to 200 MB</div>
+          <div><span class="dt" style="background:var(--primary)"></span>AES-256-GCM in-browser encryption</div>
+          <div><span class="dt" style="background:var(--primary)"></span>Download 2 parts + recovery key</div>
+        </div>
+        <div class="cta cyan">Start Encrypting →</div>
+      </div>
+
+      <div class="card c-violet" onclick="go('decrypt')">
+        <div class="icon violet">🔓</div>
+        <div>
+          <h2>Combine &amp; Decrypt</h2>
+          <p>Provide your two encrypted parts and recovery key to reconstruct and restore your original MP4 video file.</p>
+        </div>
+        <div class="bullets">
+          <div><span class="dt" style="background:var(--accent)"></span>Upload Part 1 and Part 2 (.enc)</div>
+          <div><span class="dt" style="background:var(--accent)"></span>Enter your recovery key</div>
+          <div><span class="dt" style="background:var(--accent)"></span>Download restored MP4 video</div>
+        </div>
+        <div class="cta violet">Start Decrypting →</div>
+      </div>
+    </div>
+
+    <div class="features">
+      <div class="feature">
+        <div>🙈</div>
+        <div><p class="t">Never Leaves Your Device</p><p class="d">All processing happens in your browser. Zero server contact.</p></div>
+      </div>
+      <div class="feature">
+        <div>⚡</div>
+        <div><p class="t">Web Crypto API</p><p class="d">Uses your browser's native AES-256-GCM engine, with a built-in fallback for browsers that lack it.</p></div>
+      </div>
+      <div class="feature">
+        <div>👁️</div>
+        <div><p class="t">Open Process</p><p class="d">Three-piece split — all three required to reconstruct your file.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ENCRYPT -->
+  <section id="view-encrypt" class="view">
+    <div class="panel">
+      <h2>Encrypt &amp; Split</h2>
+      <p class="sub">Select an MP4 file. It's encrypted with AES-256-GCM entirely in your browser, then split into two parts. Keep the recovery key safe — without it, the file cannot be restored.</p>
+
+      <div class="notice" id="compat-e"></div>
+
+      <div id="dropzone-e" class="dropzone" onclick="document.getElementById('file-e').click()">
+        <div style="font-size:1.8rem">🎬</div>
+        <p>Click to choose an MP4 file, or drag it here</p>
+        <div id="ename" class="fname"></div>
+      </div>
+      <input type="file" id="file-e" accept="video/mp4,.mp4" style="display:none" onchange="onEFile(this.files[0])">
+
+      <button class="btn btn-primary" id="btn-encrypt" onclick="encryptAndSplit()" disabled>🔒 Encrypt &amp; Split</button>
+
+      <div class="progress" id="progress-e"><div class="bar" id="bar-e"></div></div>
+      <div class="status" id="status-e"></div>
+
+      <div class="out" id="out-e" style="display:none">
+        <div class="outrow">
+          <div><div class="oname">Part 1 (.enc)</div><div class="osize" id="size-p1"></div></div>
+          <button class="btn btn-ghost" onclick="downloadBlob(window.__part1, window.__fname+'.part1.enc')">Download</button>
+        </div>
+        <div class="outrow">
+          <div><div class="oname">Part 2 (.enc)</div><div class="osize" id="size-p2"></div></div>
+          <button class="btn btn-ghost" onclick="downloadBlob(window.__part2, window.__fname+'.part2.enc')">Download</button>
+        </div>
+        <label class="flabel" style="margin-top:16px">Recovery Key — save this, it's the only way to restore your file</label>
+        <textarea id="reckey" rows="4" readonly></textarea>
+        <div style="display:flex;gap:10px;margin-top:12px">
+          <button class="btn btn-ghost" onclick="copyRecoveryKey(this)">📋 Copy Key</button>
+          <button class="btn btn-ghost" onclick="downloadBlob(new Blob([document.getElementById('reckey').value],{type:'text/plain'}), window.__fname+'.recovery-key.txt')">⬇ Download Key File</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- DECRYPT -->
+  <section id="view-decrypt" class="view">
+    <div class="panel">
+      <h2>Combine &amp; Decrypt</h2>
+      <p class="sub">Upload both encrypted parts and paste your recovery key to reconstruct and decrypt the original video.</p>
+
+      <div class="notice" id="compat-d"></div>
+
+      <div class="row2">
+        <div>
+          <div id="dropzone-d1" class="dropzone" onclick="document.getElementById('file-d1').click()">
+            <div style="font-size:1.5rem">📄</div>
+            <p>Part 1 (.enc)</p>
+            <div id="d1name" class="fname"></div>
+          </div>
+          <input type="file" id="file-d1" style="display:none" onchange="onDFile(1,this.files[0])">
+        </div>
+        <div>
+          <div id="dropzone-d2" class="dropzone" onclick="document.getElementById('file-d2').click()">
+            <div style="font-size:1.5rem">📄</div>
+            <p>Part 2 (.enc)</p>
+            <div id="d2name" class="fname"></div>
+          </div>
+          <input type="file" id="file-d2" style="display:none" onchange="onDFile(2,this.files[0])">
+        </div>
+      </div>
+
+      <label class="flabel">Recovery Key</label>
+      <textarea id="reckey-in" rows="4" placeholder="Paste your recovery key here..."></textarea>
+
+      <div style="margin-top:20px">
+        <button class="btn btn-accent" id="btn-decrypt" onclick="combineAndDecrypt()" disabled>🔓 Combine &amp; Decrypt</button>
+      </div>
+
+      <div class="progress" id="progress-d"><div class="bar" id="bar-d"></div></div>
+      <div class="status" id="status-d"></div>
+
+      <div class="out" id="out-d" style="display:none">
+        <div class="outrow">
+          <div><div class="oname" id="d-outname">restored.mp4</div><div class="osize" id="d-outsize"></div></div>
+          <button class="btn btn-ghost" onclick="downloadBlob(window.__restored, window.__restoredName)">Download</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap footrow">
+    <p>© 2026 VaultSplit. All processing occurs in-browser. No data ever leaves your device.</p>
+    <div class="footright">
+      <span id="engine-label">Powered by Web Crypto API</span>
+      <span style="display:flex;align-items:center;gap:6px"><span class="dot"></span> <span style="color:var(--success)">All systems private</span></span>
+    </div>
+  </div>
+</footer>
+
+<script>
+// ---------- navigation ----------
+function go(name){
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.getElementById('view-'+name).classList.add('active');
+  document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
+  document.getElementById('nav-'+name).classList.add('active');
+  try{ window.scrollTo({top:0,behavior:'smooth'}); }catch(e){ window.scrollTo(0,0); }
+}
+
+function fmtSize(bytes){
+  if(bytes < 1024) return bytes+' B';
+  if(bytes < 1024*1024) return (bytes/1024).toFixed(1)+' KB';
+  return (bytes/(1024*1024)).toFixed(2)+' MB';
+}
+
+function downloadBlob(blob,name){
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.style.display = 'none';
+  a.href = url;
+  if('download' in a){
+    a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+  }else{
+    // very old iOS Safari: no download attribute, open the blob instead
+    window.open(url, '_blank');
+  }
+  // keep the URL alive long enough for big files on Safari/Firefox
+  setTimeout(()=>URL.revokeObjectURL(url), 60000);
+}
+
+function bufToB64(buf){
+  let binary='';
+  const bytes = new Uint8Array(buf);
+  const chunk = 0x8000;
+  for(let i=0;i<bytes.length;i+=chunk){
+    binary += String.fromCharCode.apply(null, bytes.subarray(i,i+chunk));
+  }
+  return btoa(binary);
+}
+function b64ToBuf(b64){
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for(let i=0;i<binary.length;i++) bytes[i]=binary.charCodeAt(i);
+  return bytes.buffer;
+}
+
+
+// ---------- compatibility helpers ----------
+// Blob.arrayBuffer() is missing in Safari < 14 and older browsers
+const READ_HELP = 'Your browser could not read this file. If it is in iCloud Drive, Google Drive or Photos, save it to "On My iPhone" in the Files app first, then choose it again.';
+function readFile(file){
+  const p = file.arrayBuffer ? file.arrayBuffer() : new Promise((res,rej)=>{
+    const fr = new FileReader();
+    fr.onload = ()=>res(fr.result);
+    fr.onerror = ()=>rej(fr.error || new Error('read failed'));
+    fr.readAsArrayBuffer(file);
+  });
+  return p.catch(()=>{ throw new Error(READ_HELP); });
+}
+// btoa() throws on non-Latin-1 text (e.g. a filename like "视频.mp4"); go through UTF-8 first
+function encodeRecovery(obj){ return btoa(unescape(encodeURIComponent(JSON.stringify(obj)))); }
+function decodeRecovery(s){
+  const bin = atob(s);
+  try{ return JSON.parse(decodeURIComponent(escape(bin))); }
+  catch(e){ return JSON.parse(bin); } // keys made by the previous version
+}
+
+// ---------- Pure-JS AES-256-GCM fallback (used only when Web Crypto is unavailable) ----------
+const AESGCMJS = (function(){
+  const S = new Uint8Array(256);
+  const T0 = new Uint32Array(256), T1 = new Uint32Array(256), T2 = new Uint32Array(256), T3 = new Uint32Array(256);
+  (function init(){
+    let p = 1, q = 1;
+    const rot = (v,n)=>((v<<n)|(v>>>(8-n)))&0xff;
+    do{
+      p = (p ^ (p<<1) ^ ((p&0x80)?0x11b:0)) & 0xff;
+      q ^= (q<<1)&0xff; q ^= (q<<2)&0xff; q ^= (q<<4)&0xff;
+      if(q&0x80) q ^= 0x09;
+      S[p] = q ^ rot(q,1) ^ rot(q,2) ^ rot(q,3) ^ rot(q,4) ^ 0x63;
+    }while(p !== 1);
+    S[0] = 0x63;
+    for(let i=0;i<256;i++){
+      const s = S[i], s2 = ((s<<1) ^ ((s&0x80)?0x11b:0)) & 0xff, s3 = s2 ^ s;
+      const w = ((s2<<24)|(s<<16)|(s<<8)|s3) >>> 0;
+      T0[i] = w;
+      T1[i] = ((w>>>8)|(w<<24)) >>> 0;
+      T2[i] = ((w>>>16)|(w<<16)) >>> 0;
+      T3[i] = ((w>>>24)|(w<<8)) >>> 0;
+    }
+  })();
+
+  function expandKey(key){
+    const w = new Uint32Array(60);
+    for(let i=0;i<8;i++) w[i] = ((key[4*i]<<24)|(key[4*i+1]<<16)|(key[4*i+2]<<8)|key[4*i+3]) >>> 0;
+    let rcon = 1;
+    for(let i=8;i<60;i++){
+      let t = w[i-1];
+      if(i%8 === 0){
+        t = ((S[(t>>>16)&255]<<24)|(S[(t>>>8)&255]<<16)|(S[t&255]<<8)|S[t>>>24]) ^ (rcon<<24);
+        rcon = ((rcon<<1) ^ ((rcon&0x80)?0x11b:0)) & 0xff;
+      }else if(i%8 === 4){
+        t = (S[t>>>24]<<24)|(S[(t>>>16)&255]<<16)|(S[(t>>>8)&255]<<8)|S[t&255];
+      }
+      w[i] = (w[i-8] ^ t) >>> 0;
+    }
+    return w;
+  }
+
+  const O = new Uint32Array(4);
+  function encBlock(rk, a, b, c, d){
+    let s0 = a^rk[0], s1 = b^rk[1], s2 = c^rk[2], s3 = d^rk[3], t0, t1, t2, t3;
+    for(let r=1, k=4; r<14; r++, k+=4){
+      t0 = T0[s0>>>24]^T1[(s1>>>16)&255]^T2[(s2>>>8)&255]^T3[s3&255]^rk[k];
+      t1 = T0[s1>>>24]^T1[(s2>>>16)&255]^T2[(s3>>>8)&255]^T3[s0&255]^rk[k+1];
+      t2 = T0[s2>>>24]^T1[(s3>>>16)&255]^T2[(s0>>>8)&255]^T3[s1&255]^rk[k+2];
+      t3 = T0[s3>>>24]^T1[(s0>>>16)&255]^T2[(s1>>>8)&255]^T3[s2&255]^rk[k+3];
+      s0 = t0; s1 = t1; s2 = t2; s3 = t3;
+    }
+    O[0] = ((S[s0>>>24]<<24)|(S[(s1>>>16)&255]<<16)|(S[(s2>>>8)&255]<<8)|S[s3&255]) ^ rk[56];
+    O[1] = ((S[s1>>>24]<<24)|(S[(s2>>>16)&255]<<16)|(S[(s3>>>8)&255]<<8)|S[s0&255]) ^ rk[57];
+    O[2] = ((S[s2>>>24]<<24)|(S[(s3>>>16)&255]<<16)|(S[(s0>>>8)&255]<<8)|S[s1&255]) ^ rk[58];
+    O[3] = ((S[s3>>>24]<<24)|(S[(s0>>>16)&255]<<16)|(S[(s1>>>8)&255]<<8)|S[s2&255]) ^ rk[59];
+  }
+
+  // GHASH: per-nibble lookup tables (32 positions x 16 values x 4 words)
+  function buildTable(rk){
+    encBlock(rk,0,0,0,0);
+    let v0=O[0], v1=O[1], v2=O[2], v3=O[3];
+    const V = new Uint32Array(128*4);
+    for(let j=0;j<128;j++){
+      V[4*j]=v0; V[4*j+1]=v1; V[4*j+2]=v2; V[4*j+3]=v3;
+      const lsb = v3 & 1;
+      v3 = ((v3>>>1)|(v2<<31))>>>0;
+      v2 = ((v2>>>1)|(v1<<31))>>>0;
+      v1 = ((v1>>>1)|(v0<<31))>>>0;
+      v0 = v0>>>1;
+      if(lsb) v0 = (v0 ^ 0xE1000000)>>>0;
+    }
+    const tab = new Uint32Array(32*16*4);
+    for(let p=0;p<32;p++) for(let n=0;n<16;n++){
+      let a=0,b=0,c=0,d=0;
+      for(let bit=0;bit<4;bit++) if((n>>(3-bit))&1){
+        const j=4*p+bit; a^=V[4*j]; b^=V[4*j+1]; c^=V[4*j+2]; d^=V[4*j+3];
+      }
+      const o=(p*16+n)*4; tab[o]=a; tab[o+1]=b; tab[o+2]=c; tab[o+3]=d;
+    }
+    return tab;
+  }
+  function mul(tab, Y){
+    let a=0,b=0,c=0,d=0;
+    for(let w=0;w<4;w++){
+      const yw = Y[w];
+      for(let k=0;k<8;k++){
+        const o = ((w*8+k)*16 + ((yw>>>(28-4*k))&15))*4;
+        a^=tab[o]; b^=tab[o+1]; c^=tab[o+2]; d^=tab[o+3];
+      }
+    }
+    Y[0]=a; Y[1]=b; Y[2]=c; Y[3]=d;
+  }
+
+  const rd = (b,i)=>((b[i]<<24)|(b[i+1]<<16)|(b[i+2]<<8)|b[i+3])>>>0;
+  function wr(b,i,w){ b[i]=w>>>24; b[i+1]=(w>>>16)&255; b[i+2]=(w>>>8)&255; b[i+3]=w&255; }
+
+  // Core GCM (12-byte IV, no AAD). Writes result into `out`, returns the 16-byte tag.
+  async function run(keyBytes, iv, input, inOff, inLen, out, encrypt, onProgress){
+    const rk = expandKey(keyBytes), tab = buildTable(rk);
+    const c0 = rd(iv,0), c1 = rd(iv,4), c2 = rd(iv,8);
+    encBlock(rk,c0,c1,c2,1);
+    const m0=O[0], m1=O[1], m2=O[2], m3=O[3];
+    const Y = new Uint32Array(4);
+    const tmp = new Uint8Array(16);
+    const SLICE = 1<<22; // 4 MB, multiple of 16
+    let ctr = 2;
+    for(let base=0; base<inLen; base+=SLICE){
+      const end = Math.min(inLen, base+SLICE);
+      for(let i=base; i<end; i+=16, ctr++){
+        encBlock(rk,c0,c1,c2,ctr>>>0);
+        const k0=O[0], k1=O[1], k2=O[2], k3=O[3];
+        if(i+16 <= inLen){
+          const p = inOff+i;
+          const x0=rd(input,p), x1=rd(input,p+4), x2=rd(input,p+8), x3=rd(input,p+12);
+          const o0=(x0^k0)>>>0, o1=(x1^k1)>>>0, o2=(x2^k2)>>>0, o3=(x3^k3)>>>0;
+          wr(out,i,o0); wr(out,i+4,o1); wr(out,i+8,o2); wr(out,i+12,o3);
+          if(encrypt){ Y[0]^=o0; Y[1]^=o1; Y[2]^=o2; Y[3]^=o3; }
+          else       { Y[0]^=x0; Y[1]^=x1; Y[2]^=x2; Y[3]^=x3; }
+        }else{
+          const r = inLen - i;
+          tmp.fill(0);
+          for(let j=0;j<r;j++) tmp[j] = input[inOff+i+j];
+          const x0=rd(tmp,0), x1=rd(tmp,4), x2=rd(tmp,8), x3=rd(tmp,12);
+          const ob = new Uint8Array(16);
+          wr(ob,0,(x0^k0)>>>0); wr(ob,4,(x1^k1)>>>0); wr(ob,8,(x2^k2)>>>0); wr(ob,12,(x3^k3)>>>0);
+          for(let j=0;j<r;j++) out[i+j] = ob[j];
+          if(encrypt){
+            for(let j=r;j<16;j++) ob[j]=0;
+            Y[0]^=rd(ob,0); Y[1]^=rd(ob,4); Y[2]^=rd(ob,8); Y[3]^=rd(ob,12);
+          }else{
+            Y[0]^=x0; Y[1]^=x1; Y[2]^=x2; Y[3]^=x3;
+          }
+        }
+        mul(tab,Y);
+      }
+      if(onProgress) onProgress(end/inLen);
+      await new Promise(r=>setTimeout(r,0)); // keep the UI responsive
+    }
+    // length block: [aad bits = 0 (64)] [ciphertext bits (64)]
+    Y[2] ^= Math.floor(inLen/536870912) >>> 0;
+    Y[3] ^= (inLen*8) >>> 0;
+    mul(tab,Y);
+    const tag = new Uint8Array(16);
+    wr(tag,0,(Y[0]^m0)>>>0); wr(tag,4,(Y[1]^m1)>>>0); wr(tag,8,(Y[2]^m2)>>>0); wr(tag,12,(Y[3]^m3)>>>0);
+    return tag;
+  }
+
+  return {
+    // returns ciphertext || 16-byte tag (same layout as Web Crypto)
+    async encrypt(key, iv, data, onProgress){
+      const out = new Uint8Array(data.length + 16);
+      const tag = await run(key, iv, data, 0, data.length, out, true, onProgress);
+      out.set(tag, data.length);
+      return out;
+    },
+    async decrypt(key, iv, data, onProgress){
+      if(data.length < 16) throw new Error('auth');
+      const n = data.length - 16;
+      const out = new Uint8Array(n);
+      const tag = await run(key, iv, data, 0, n, out, false, onProgress);
+      let diff = 0;
+      for(let i=0;i<16;i++) diff |= tag[i] ^ data[n+i];
+      if(diff !== 0) throw new Error('auth');
+      return out;
+    }
+  };
+})();
+
+
+// ---------- crypto engine selection ----------
+// Native Web Crypto needs a secure context (https:// or localhost) and a modern browser.
+// Otherwise we fall back to the JS implementation above. Both produce identical output.
+const rng = window.crypto || window.msCrypto;
+const subtleApi = (window.crypto && window.crypto.subtle && typeof window.crypto.subtle.encrypt === 'function') ? window.crypto.subtle : null;
+
+function randomBytes(n){
+  if(!rng || typeof rng.getRandomValues !== 'function')
+    throw new Error('This browser has no secure random number generator, so it cannot encrypt safely. Please update or switch browser.');
+  const b = new Uint8Array(n); rng.getRandomValues(b); return b;
+}
+
+// One cipher object per key: imports the native key once, falls back to JS if native fails.
+async function makeCipher(keyBytes){
+  let nativeKey = null;
+  if(subtleApi){
+    try{ nativeKey = await subtleApi.importKey('raw', keyBytes, {name:'AES-GCM'}, false, ['encrypt','decrypt']); }
+    catch(e){ nativeKey = null; }
+  }
+  const c = {
+    engine: nativeKey ? 'native' : 'js',
+    async encrypt(iv, data, onProg){
+      if(nativeKey){
+        try{ return new Uint8Array(await subtleApi.encrypt({name:'AES-GCM', iv}, nativeKey, data)); }
+        catch(e){ nativeKey = null; c.engine = 'js'; }
+      }
+      return AESGCMJS.encrypt(keyBytes, iv, data, onProg);
+    },
+    async decrypt(iv, data, onProg){
+      if(nativeKey){
+        try{ return new Uint8Array(await subtleApi.decrypt({name:'AES-GCM', iv}, nativeKey, data)); }
+        catch(e){
+          if(e && e.name === 'OperationError') throw new Error('auth'); // wrong key / corrupted data
+          nativeKey = null; c.engine = 'js';
+        }
+      }
+      return AESGCMJS.decrypt(keyBytes, iv, data, onProg);
+    }
+  };
+  return c;
+}
+// Every chunk gets its own IV: the base IV with the chunk number XORed into the last 4 bytes.
+function chunkIv(base, i){
+  const iv = new Uint8Array(base);
+  iv[8] ^= (i>>>24)&255; iv[9] ^= (i>>>16)&255; iv[10] ^= (i>>>8)&255; iv[11] ^= i&255;
+  return iv;
+}
+const CHUNK = 4 * 1024 * 1024; // 4 MiB of plaintext per encrypted chunk
+const tick = ()=>new Promise(r=>setTimeout(r,0));
+
+(function showEngine(){
+  const label = document.getElementById('engine-label');
+  if(subtleApi){
+    label.textContent = 'Powered by native Web Crypto API';
+  }else{
+    label.textContent = 'Compatibility mode (built-in AES-256-GCM)';
+    const why = (window.isSecureContext === false)
+      ? 'This page is not on a secure connection (https:// or localhost), so your browser disables its native crypto. '
+      : 'Your browser does not provide native AES-GCM. ';
+    ['compat-e','compat-d'].forEach(id=>{
+      const n = document.getElementById(id);
+      n.style.display = 'block';
+      n.textContent = why + 'VaultSplit is using its built-in encryption instead. It is compatible with native mode but slower on large files.';
+    });
+  }
+})();
+
+// ---------- ENCRYPT & SPLIT ----------
+let eFile = null;
+function onEFile(f){
+  if(!f) return;
+  eFile = f;
+  document.getElementById('ename').textContent = f.name+' · '+fmtSize(f.size);
+  document.getElementById('btn-encrypt').disabled = false;
+}
+['dragover','dragleave','drop'].forEach(evt=>{
+  const dz = document.getElementById('dropzone-e');
+  dz.addEventListener(evt, e=>{
+    e.preventDefault();
+    if(evt==='dragover') dz.classList.add('drag');
+    if(evt==='dragleave') dz.classList.remove('drag');
+    if(evt==='drop'){ dz.classList.remove('drag'); onEFile(e.dataTransfer.files[0]); }
+  });
+});
+
+async function encryptAndSplit(){
+  const statusEl = document.getElementById('status-e');
+  const progress = document.getElementById('progress-e');
+  const bar = document.getElementById('bar-e');
+  statusEl.className='status info'; statusEl.textContent='Preparing...';
+  progress.style.display='block'; bar.style.width='5%';
+  document.getElementById('out-e').style.display='none';
+
+  try{
+    if(!eFile || !eFile.size) throw new Error('Please choose a file that is not empty.');
+    statusEl.textContent='Generating AES-256-GCM key...';
+    const keyBytes = randomBytes(32);
+    const iv = randomBytes(12);
+    const cipher = await makeCipher(keyBytes);
+
+    // Encrypt one 4 MiB chunk at a time so the whole video is never in memory at once.
+    const size = eFile.size;
+    const nChunks = Math.ceil(size / CHUNK);
+    const encParts = [];
+    for(let i=0;i<nChunks;i++){
+      const start = i * CHUNK;
+      const plain = new Uint8Array(await readFile(eFile.slice(start, Math.min(size, start + CHUNK))));
+      const ct = await cipher.encrypt(chunkIv(iv, i), plain, null);
+      encParts.push(new Blob([ct]));
+      const frac = (i+1)/nChunks;
+      bar.style.width = (5 + frac*85)+'%';
+      statusEl.textContent = 'Encrypting (AES-256-GCM) '+Math.round(frac*100)+'%'+(cipher.engine==='js' ? ' — compatibility mode' : '')+'...';
+      await tick();
+    }
+
+    statusEl.textContent='Splitting into two parts...';
+    const all = new Blob(encParts);               // joins by reference, no copy
+    const mid = Math.ceil(all.size/2);
+    window.__part1 = all.slice(0, mid);
+    window.__part2 = all.slice(mid);
+    window.__fname = eFile.name.replace(/\.mp4$/i,'') || 'video';
+
+    const recovery = {
+      v:2,
+      alg:'AES-256-GCM',
+      chunk: CHUNK,
+      key: bufToB64(keyBytes),
+      iv: bufToB64(iv),
+      filename: eFile.name,
+      mime: eFile.type || 'video/mp4',
+      size: size,
+      totalSize: all.size,
+      splitAt: mid
+    };
+
+    document.getElementById('size-p1').textContent = fmtSize(window.__part1.size);
+    document.getElementById('size-p2').textContent = fmtSize(window.__part2.size);
+    document.getElementById('reckey').value = encodeRecovery(recovery);
+    document.getElementById('out-e').style.display='block';
+
+    bar.style.width='100%';
+    statusEl.className='status ok';
+    statusEl.textContent='Done'+(cipher.engine==='js'?' (compatibility mode)':'')+'. Download both parts and the recovery key — all three are required to restore your file.';
+  }catch(err){
+    statusEl.className='status err';
+    statusEl.textContent='Error: '+err.message;
+  }finally{
+    setTimeout(()=>{progress.style.display='none'; bar.style.width='0%';}, 800);
+  }
+}
+
+async function copyRecoveryKey(btn){
+  const ta = document.getElementById('reckey');
+  let ok = false;
+  try{
+    if(navigator.clipboard && window.isSecureContext){ await navigator.clipboard.writeText(ta.value); ok = true; }
+  }catch(e){}
+  if(!ok){
+    try{ ta.focus(); ta.select(); ta.setSelectionRange(0, ta.value.length); ok = document.execCommand('copy'); }catch(e){}
+  }
+  if(btn){
+    const orig = btn.textContent;
+    btn.textContent = ok ? '✓ Copied' : 'Select the key and copy manually';
+    setTimeout(()=>{ btn.textContent = orig; }, 2000);
+  }
+}
+
+// ---------- COMBINE & DECRYPT ----------
+let dFiles = {1:null, 2:null};
+function onDFile(idx, f){
+  if(!f) return;
+  dFiles[idx] = f;
+  document.getElementById('d'+idx+'name').textContent = f.name+' · '+fmtSize(f.size);
+  checkDReady();
+}
+[1,2].forEach(idx=>{
+  const dz = document.getElementById('dropzone-d'+idx);
+  ['dragover','dragleave','drop'].forEach(evt=>{
+    dz.addEventListener(evt, e=>{
+      e.preventDefault();
+      if(evt==='dragover') dz.classList.add('drag');
+      if(evt==='dragleave') dz.classList.remove('drag');
+      if(evt==='drop'){ dz.classList.remove('drag'); onDFile(idx, e.dataTransfer.files[0]); }
+    });
+  });
+});
+document.getElementById('reckey-in').addEventListener('input', checkDReady);
+function checkDReady(){
+  const ok = dFiles[1] && dFiles[2] && document.getElementById('reckey-in').value.trim().length>0;
+  document.getElementById('btn-decrypt').disabled = !ok;
+}
+
+async function combineAndDecrypt(){
+  const statusEl = document.getElementById('status-d');
+  const progress = document.getElementById('progress-d');
+  const bar = document.getElementById('bar-d');
+  statusEl.className='status info'; statusEl.textContent='Parsing recovery key...';
+  progress.style.display='block'; bar.style.width='5%';
+  document.getElementById('out-d').style.display='none';
+
+  try{
+    let recovery;
+    try{
+      recovery = decodeRecovery(document.getElementById('reckey-in').value.replace(/\s+/g,''));
+    }catch(e){
+      throw new Error('Recovery key is invalid or corrupted.');
+    }
+    if(!recovery.key || !recovery.iv) throw new Error('Recovery key is missing required data.');
+
+    const keyBytes = new Uint8Array(b64ToBuf(recovery.key));
+    const iv = new Uint8Array(b64ToBuf(recovery.iv));
+    if(keyBytes.length !== 32 || iv.length !== 12) throw new Error('Recovery key is invalid or corrupted.');
+    const cipher = await makeCipher(keyBytes);
+    const mime = recovery.mime || 'video/mp4';
+    let restored;
+
+    if(recovery.v === 2){
+      // New format: independent 4 MiB chunks, decrypted one at a time.
+      const ch = recovery.chunk;
+      if(!(ch > 0) || Math.floor(ch) !== ch) throw new Error('Recovery key is invalid or corrupted.');
+      const joined = new Blob([dFiles[1], dFiles[2]]);   // joins by reference, no copy
+      const total = joined.size;
+      if(recovery.totalSize && total !== recovery.totalSize)
+        throw new Error('The two parts do not match this recovery key (combined size is '+total+' bytes, expected '+recovery.totalSize+'). Check you chose the right Part 1 and Part 2.');
+      const step = ch + 16, outParts = [];
+      const n = Math.ceil(total / step);
+      for(let i=0;i<n;i++){
+        const start = i * step;
+        const buf = new Uint8Array(await readFile(joined.slice(start, Math.min(total, start + step))));
+        let plain;
+        try{ plain = await cipher.decrypt(chunkIv(iv, i), buf, null); }
+        catch(e){ throw new Error('Decryption failed. The recovery key, part order, or files may not match.'); }
+        outParts.push(new Blob([plain]));
+        const frac = (i+1)/n;
+        bar.style.width = (5 + frac*90)+'%';
+        statusEl.textContent = 'Decrypting '+Math.round(frac*100)+'%'+(cipher.engine==='js' ? ' — compatibility mode' : '')+'...';
+        await tick();
+      }
+      restored = new Blob(outParts, {type: mime});
+    }else{
+      // Old format (v1): whole file encrypted in one piece. Kept so earlier recovery keys still work.
+      statusEl.textContent='Reading encrypted parts...';
+      const [buf1, buf2] = await Promise.all([readFile(dFiles[1]), readFile(dFiles[2])]);
+      const b1 = new Uint8Array(buf1), b2 = new Uint8Array(buf2);
+      const combined = new Uint8Array(b1.length + b2.length);
+      combined.set(b1, 0); combined.set(b2, b1.length);
+      if(recovery.totalSize && combined.length !== recovery.totalSize)
+        throw new Error('The two parts do not match this recovery key (combined size is '+combined.length+' bytes, expected '+recovery.totalSize+'). Check you chose the right Part 1 and Part 2.');
+      statusEl.textContent='Decrypting...'; bar.style.width='60%';
+      let plain;
+      try{
+        plain = await cipher.decrypt(iv, combined, p=>{
+          bar.style.width = (60 + p*35)+'%';
+          statusEl.textContent = 'Decrypting (compatibility mode) '+Math.round(p*100)+'%...';
+        });
+      }catch(e){ throw new Error('Decryption failed. The recovery key, part order, or files may not match.'); }
+      restored = new Blob([plain], {type: mime});
+    }
+
+    const restoredName = recovery.filename || 'restored.mp4';
+    window.__restored = restored;
+    window.__restoredName = restoredName;
+
+    document.getElementById('d-outname').textContent = restoredName;
+    document.getElementById('d-outsize').textContent = fmtSize(restored.size);
+    document.getElementById('out-d').style.display='block';
+
+    bar.style.width='100%';
+    statusEl.className='status ok';
+    statusEl.textContent='File restored successfully.';
+  }catch(err){
+    statusEl.className='status err';
+    statusEl.textContent='Error: '+err.message;
+  }finally{
+    setTimeout(()=>{progress.style.display='none'; bar.style.width='0%';}, 800);
+  }
+}
+</script>
+</body>
+</html>
